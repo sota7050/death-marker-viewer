@@ -6,7 +6,7 @@
 #include <map>
 #include <sstream>
 
-using namespace ジオード::前奏曲；
+using namespace geode::prelude;
 
 static bool s_viewing = false;
 
@@ -18,36 +18,36 @@ class ViewerLayer : public CCLayer {
     float m_zoom = 1.f;
     bool m_placed = false;
 
-    bool setup(LevelEditorLayer* エディタ、 GJGameLevel* レベル、 デクリタイプ(GJGameLevel::m_levelString) 古い) {
+    bool setup(LevelEditorLayer* editor, GJGameLevel* level, decltype(GJGameLevel::m_levelString) old) {
         if (!CCLayer::init()) return false;
-        m_editor = エディタ；
-        m_level = レベル；
-        m_oldString = 古い；
+        m_editor = editor;
+        m_level = level;
+        m_oldString = old;
 
-        auto 勝利 = CCDirector::get()ー>getWinSize();
-        auto メニュー = CCMenu::create();
-        メニュー->setPosition({0, 0});
-        thisー>addChild(メニュー);
+        auto win = CCDirector::get()->getWinSize();
+        auto menu = CCMenu::create();
+        menu->setPosition({0, 0});
+        this->addChild(menu);
 
-        auto 追加 = [&](char const* テキスト、 float x、 auto コールバック) {
-            auto spr = ButtonSprite::create(テキスト);
+        auto add = [&](char const* text, float x, auto callback) {
+            auto spr = ButtonSprite::create(text);
             spr->setScale(.6f);
-            auto btn = CCMenuItemExt::createSpriteExtra(spr、コールバック);
-            btn->setPosition({x、勝ちます。height - 25});
-            メニュー->addChild(btn);
+            auto btn = CCMenuItemExt::createSpriteExtra(spr, callback);
+            btn->setPosition({x, win.height - 25});
+            menu->addChild(btn);
         };
         // GDのフォントは日本語を表示できないので英語にする
-        add("Back", 45, [this](auto) { thisー>close(); });
-        add("Stats", 勝つ。width / 2, [this](auto) {
-            if (auto ポップアップ = DeathTrackerPopup::create(m_レベル)) ポップアップ->見せる();
+        add("Back", 45, [this](auto) { this->close(); });
+        add("Stats", win.width / 2, [this](auto) {
+            if (auto popup = DeathTrackerPopup::create(m_level)) popup->show();
         });
-        add("-", 勝つ。width - 75, [this](auto) { thisー>zoom(.8f); });
-        add("+", 勝つ。width - 30, [this](auto) { thisー>zoom(1.25f); });
+        add("-", win.width - 75, [this](auto) { this->zoom(.8f); });
+        add("+", win.width - 30, [this](auto) { this->zoom(1.25f); });
 
         // メニュー(-128)より後、EditorUI(0)より先にタッチを受け取る
-        thisー>setTouchMode(kCCTouchesOneByOne);
-        thisー>setTouchPriority(-1);
-        thisー>setTouchEnabled(true);
+        this->setTouchMode(kCCTouchesOneByOne);
+        this->setTouchPriority(-1);
+        this->setTouchEnabled(true);
         this->scheduleUpdate();
         this->drawMarkers();
         return true;
@@ -188,48 +188,48 @@ class $modify(LevelInfoLayer) {
 };
 
 // 右上にある既存ボタンのうち、一番下の位置を探す
-静的 空所 トップライトを見つける(CCNode* ノード、 CCSize 勝つ、 CCPoint& 最高) {
-    もし (!ノード->見える()) 戻る;
-    もし (タイプ情報_キャスト<CCMenuItem*>(ノード) && ノード->getParent()) {
-        自動 p = ノード->親を取得する()ー>ワールドスペースに変換する(ノード->getPosition());
-        もし (p。x > 勝つ。幅 - 70 && p。x < 勝つ。width && p。y > 勝つ。height * .6f && p。y < 最高。y) ベスト = p;
+static void findTopRight(CCNode* node, CCSize win, CCPoint& best) {
+    if (!node->isVisible()) return;
+    if (typeinfo_cast<CCMenuItem*>(node) && node->getParent()) {
+        auto p = node->getParent()->convertToWorldSpace(node->getPosition());
+        if (p.x > win.width - 70 && p.x < win.width && p.y > win.height * .6f && p.y < best.y) best = p;
     }
-    のために (自動 子: CCArrayExt<CCNode*>(ノード->getChildren())) findTopRight(子供、勝つ、最高);
+    for (auto child : CCArrayExt<CCNode*>(node->getChildren())) findTopRight(child, win, best);
 }
 
-// 公式ゆうジ: 右上死亡身追跡〜ゆうき一
-クラス $修正する(MySelect、LevelSelectLayer) {
-    ブール 初期(int ページ) {
-        むし (!たんわんわんわんわんわ(・ペジ)) return false;
-        // 他・・・・・
-        けんしょ>ぎょしゃく一座(ぎゅうぎゅうぎゅう_・レ・レ・レ・(MySelect::addViewButton), 0.f);
-        戻る 真実;
+// 公式ステージ: 右上の死亡追跡ボタンの下
+class $modify(MySelect, LevelSelectLayer) {
+    bool init(int page) {
+        if (!LevelSelectLayer::init(page)) return false;
+        // 他のmodがボタンを追加し終えてから配置する
+        this->scheduleOnce(schedule_selector(MySelect::addViewButton), 0.f);
+        return true;
     }
-    空所 空所 空所 空所(アンテ・エ・) {
-        自動 勝利 = CCDirector::得る()・>みかんむむむくくこくこくこくこく();
-        CCPoint = {勝つ。幅 - 30, 勝つ。高さ};
-        よぉ〜〜〜〜〜(ポス、勝つ、pos);
-        自動 btn = 自動 btn([にゃん] {
-            int 合計 = m_scrollLayer->合計ペー悸数を可得();
-            むし (合計 <= 0) 我々；
-            int id = (m_scrollLayer->m_・ペジ % 合計 + 合計) % 合計 + 1;
-            むし (id > 22) 我々；
-            たんむしゃむしゃ::たんむしゃ(ガツガツガツガツガツ::get()・>getMainLevel(ID、偽));
+    void addViewButton(float) {
+        auto win = CCDirector::get()->getWinSize();
+        CCPoint pos = {win.width - 30, win.height};
+        findTopRight(this, win, pos);
+        auto btn = makeButton([this] {
+            int total = m_scrollLayer->getTotalPages();
+            if (total <= 0) return;
+            int id = (m_scrollLayer->m_page % total + total) % total + 1;
+            if (id > 22) return;
+            ViewerLayer::open(GameLevelManager::get()->getMainLevel(id, false));
         });
-        むし (!btn) 我々；
-        自動 = CCMenu::CCMenu(btn);
-        バカ->バカガカガカ({・ス。x、ツ。y >= 勝ちま。身長？勝つ。高さ - 70 : ・ス。y - 40});
-        ド・ド・->ド・ドID(「ひょーひょーひょー」_spr);
-        けんしょ>子を追加(バカ、 10);
+        if (!btn) return;
+        auto menu = CCMenu::createWithItem(btn);
+        menu->setPosition({pos.x, pos.y >= win.height ? win.height - 70 : pos.y - 40});
+        menu->setID("view-deaths-menu"_spr);
+        this->addChild(menu, 10);
     }
 };
 
-// 閲覧一個自動保存・・・・・
-$修正さん(たんむしんむしん) {
-    空所 自動保存ゆうちょう(アンテ・エ・ dt) { むし (!s_閲覧) マンガァンガァン::checkAutoSave(dt); }
-    空所 自動保存() { むし (!s_閲覧) マンガァンガァン::doAutoSave(); }
-    空所 自動烐クアプを実行みちょう() { むし (!s_閲覧) マンガァンガァン::doAutoBackup(); }
+// 閲覧中は自動保存・バックアップ・ポーズを止める
+class $modify(LevelEditorLayer) {
+    void checkAutoSave(float dt) { if (!s_viewing) LevelEditorLayer::checkAutoSave(dt); }
+    void doAutoSave() { if (!s_viewing) LevelEditorLayer::doAutoSave(); }
+    void doAutoBackup() { if (!s_viewing) LevelEditorLayer::doAutoBackup(); }
 };
-$修正さん(むっつりUI) {
-    空所 ガンガン(CCObject* 這信者) { むし (!s_閲覧) オンパウスUI::onPause(送信者); }
+class $modify(EditorUI) {
+    void onPause(CCObject* sender) { if (!s_viewing) EditorUI::onPause(sender); }
 };
