@@ -33,10 +33,12 @@ class ViewerLayer : public CCLayer {
             btn->setPosition({x, win.height - 25});
             menu->addChild(btn);
         };
-        add("戻る", 45, [this](auto) { this->close(); });
-        add("デス表示", win.width / 2, [this](auto) {
-            if (auto popup = DeathStatsPopup::create(m_editor)) popup->show();
+        // GDのフォントは日本語を表示できないので英語にする
+        add("Back", 45, [this](auto) { this->close(); });
+        add("Stats", win.width / 2 - 60, [this](auto) {
+            if (auto popup = DeathTrackerPopup::create(m_level)) popup->show();
         });
+        add("Copy Data", win.width / 2 + 60, [this](auto) { this->copyData(); });
         add("-", win.width - 75, [this](auto) { this->zoom(.8f); });
         add("+", win.width - 30, [this](auto) { this->zoom(1.25f); });
 
@@ -44,7 +46,40 @@ class ViewerLayer : public CCLayer {
         this->setTouchMode(kCCTouchesOneByOne);
         this->setTouchPriority(-1);
         this->setTouchEnabled(true);
+        this->scheduleUpdate();
         return true;
+    }
+
+    // エディタ側が再表示するので、毎フレーム隠す
+    void update(float) override {
+        m_editor->m_editorUI->setVisible(false);
+    }
+
+    // デスマーカーの保存形式を調べるため、生データを16進数でコピー
+    static std::string toHex(std::string const& text) {
+        std::string out = fmt::format("size={} ", text.size());
+        for (size_t i = 0; i < text.size() && i < 2000; i++) {
+            out += fmt::format("{:02x}", static_cast<unsigned char>(text[i]));
+        }
+        return out;
+    }
+    void copyData() {
+        auto toStd = [](auto const& v) { return std::string(v.data(), v.size()); };
+        int id = m_level->m_levelID.value();
+        std::string global;
+        auto& cache = GameLevelManager::get()->m_deathDataBlobCache;
+        if (auto it = cache.find(id); it != cache.end()) global = toStd(it->second);
+
+        auto report = fmt::format(
+            "level={}\nlocal={}\nlevelBlob={}\ncache={}\npercent={}",
+            id,
+            toHex(toStd(m_level->m_deathMarkers)),
+            toHex(toStd(m_level->m_deathDataBlob)),
+            toHex(global),
+            toHex(toStd(m_level->m_deathsPerPercent))
+        );
+        geode::utils::clipboard::write(report);
+        FLAlertLayer::create("Death Viewer", "Copied!", "OK")->show();
     }
 
     void registerWithTouchDispatcher() override {
