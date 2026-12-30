@@ -1,0 +1,9 @@
+{
+  "geode": "6.2.0",
+  "gd": { "ios": "2.2091" },
+  "id": "myname.death-marker-viewer",
+  "name": "Death Marker Viewer",
+  "version": "v0.1.0",
+  "developer": "myname",
+  "description": "プレイせずにデスマーカーをスクロールして確認する"
+}
