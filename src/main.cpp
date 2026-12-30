@@ -12,10 +12,10 @@ static bool s_viewing = false;
 class ViewerLayer : public CCLayer {
     LevelEditorLayer* m_editor = nullptr;
     Ref<GJGameLevel> m_level;
-    gd::string m_oldString;
+    decltype(GJGameLevel::m_levelString) m_oldString;
     float m_zoom = 1.f;
 
-    bool setup(LevelEditorLayer* editor, GJGameLevel* level, gd::string old) {
+    bool setup(LevelEditorLayer* editor, GJGameLevel* level, decltype(GJGameLevel::m_levelString) old) {
         if (!CCLayer::init()) return false;
         m_editor = editor;
         m_level = level;
