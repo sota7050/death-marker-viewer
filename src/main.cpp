@@ -17,6 +17,8 @@ class ViewerLayer : public CCLayer {
     decltype(GJGameLevel::m_levelString) m_oldString;
     float m_zoom = 1.f;
     bool m_placed = false;
+    Slider* m_slider = nullptr;
+    float m_length = 1000.f;
 
     bool setup(LevelEditorLayer* editor, GJGameLevel* level, decltype(GJGameLevel::m_levelString) old) {
         if (!CCLayer::init()) return false;
@@ -50,6 +52,13 @@ class ViewerLayer : public CCLayer {
         this->setTouchEnabled(true);
         this->scheduleUpdate();
         this->drawMarkers();
+
+        for (auto obj : CCArrayExt<GameObject*>(editor->m_objects)) {
+            m_length = std::max(m_length, obj->getPositionX());
+        }
+        m_slider = Slider::create(this, menu_selector(ViewerLayer::onSlider), 1.f);
+        m_slider->setPosition({win.width / 2, 22});
+        this->addChild(m_slider);
         return true;
     }
 
@@ -64,16 +73,68 @@ class ViewerLayer : public CCLayer {
         }
         for (size_t i = 0; i + 3 < values.size(); i += 4) {
             CCPoint pos = {values[i] * 10.f + 5.f, values[i + 1] * 10.f + 5.f};
-            if (auto skull = CCSprite::createWithSpriteFrameName("miniSkull_001.png")) {
-                skull->setPosition(pos);
-                m_editor->m_objectLayer->addChild(skull, 10000);
+            int count = values[i + 2];
+            auto marker = CCNode::create();
+            marker->setPosition(pos);
+            // 回数の分だけピンを並べる(最大3本)
+            int pins = std::clamp(count, 1, 3);
+            for (int n = 0; n < pins; n++) {
+                auto pin = makePin();
+                pin->setPosition({(n - (pins - 1) / 2.f) * 8.f, 0.f});
+                marker->addChild(pin);
             }
-            auto text = fmt::format("x{} {}%", values[i + 2], values[i + 3]);
-            auto label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
-            label->setScale(.3f);
-            label->setPosition(pos + CCPoint{0, 16});
-            m_editor->m_objectLayer->addChild(label, 10001);
+            if (count > 1) {
+                auto box = makeBox(count);
+                box->setPosition({0.f, 27.f});
+                marker->addChild(box);
+            }
+            m_editor->m_objectLayer->addChild(marker, 10000);
         }
+    }
+
+    // 白いしずく型に青い×。先端が死亡位置
+    static CCDrawNode* makePin() {
+        auto node = CCDrawNode::create();
+        ccColor4F white = {1.f, 1.f, 1.f, 1.f};
+        ccColor4F black = {0.f, 0.f, 0.f, 1.f};
+        ccColor4F blue = {.1f, .7f, .95f, 1.f};
+        CCPoint center = {0.f, 9.f};
+        CCPoint outer[] = {{-7.f, 5.f}, {0.f, -2.f}, {7.f, 5.f}};
+        CCPoint inner[] = {{-6.f, 6.f}, {0.f, 0.f}, {6.f, 6.f}};
+        node->drawPolygon(outer, 3, black, 0.f, black);
+        node->drawDot(center, 9.f, black);
+        node->drawPolygon(inner, 3, white, 0.f, white);
+        node->drawDot(center, 7.8f, white);
+        node->drawSegment({-3.f, 6.f}, {3.f, 12.f}, 1.4f, blue);
+        node->drawSegment({-3.f, 12.f}, {3.f, 6.f}, 1.4f, blue);
+        return node;
+    }
+
+    // 回数を表示する水色の四角
+    static CCNode* makeBox(int count) {
+        auto node = CCNode::create();
+        auto shape = CCDrawNode::create();
+        auto square = [shape](float w, float h, ccColor4F color) {
+            CCPoint points[] = {{-w, -h}, {w, -h}, {w, h}, {-w, h}};
+            shape->drawPolygon(points, 4, color, 0.f, color);
+        };
+        float width = count >= 10 ? 13.f : 10.f;
+        square(width + 1.5f, 11.5f, {0.f, 0.f, 0.f, 1.f});
+        square(width, 10.f, {.45f, .85f, 1.f, 1.f});
+        square(width - 2.5f, 7.5f, {.1f, .55f, .7f, 1.f});
+        node->addChild(shape);
+        auto label = CCLabelBMFont::create(fmt::format("{}", count).c_str(), "bigFont.fnt");
+        label->setScale(.4f);
+        label->setPosition({0.f, 1.f});
+        node->addChild(label);
+        return node;
+    }
+
+    void onSlider(CCObject* sender) {
+        float value = static_cast<SliderThumb*>(sender)->getValue();
+        auto layer = m_editor->m_objectLayer;
+        float half = CCDirector::get()->getWinSize().width / 2;
+        layer->setPositionX(half - value * m_length * layer->getScale());
     }
 
     // スタート付近で一番オブジェクトが多い高さ
@@ -109,6 +170,11 @@ class ViewerLayer : public CCLayer {
             float scale = m_editor->m_objectLayer->getScale();
             m_editor->m_objectLayer->setPosition({win.width * .2f, win.height * .5f - this->startHeight() * scale});
         }
+        // ドラッグやズームに合わせてスライダーも動かす
+        auto layer = m_editor->m_objectLayer;
+        float half = CCDirector::get()->getWinSize().width / 2;
+        float center = (half - layer->getPositionX()) / layer->getScale();
+        m_slider->setValue(std::clamp(center / m_length, 0.f, 1.f));
     }
 
     void registerWithTouchDispatcher() override {
